@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Simple Blog</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 20px;
+      background: #f5f5f5;
+    }
+    h1 {
+      text-align: center;
+      color: #333;
+    }
+    form {
+      background: #fff;
+      padding: 15px;
+      margin-bottom: 20px;
+      border-radius: 8px;
+      box-shadow: 0 0 5px rgba(0,0,0,0.1);
+    }
+    input, textarea, button {
+      width: 100%;
+      padding: 8px;
+      margin: 5px 0 10px;
+      box-sizing: border-box;
+    }
+    button {
+      cursor: pointer;
+    }
+    .post {
+      background: #fff;
+      padding: 15px;
+      margin-bottom: 10px;
+      border-radius: 8px;
+      box-shadow: 0 0 5px rgba(0,0,0,0.1);
+    }
+    .post-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .post-actions button {
+      width: auto;
+      margin-left: 5px;
+    }
+    .small {
+      font-size: 12px;
+      color: #777;
+    }
+  </style>
+</head>
+<body>
+  <h1>Simple Blog</h1>
+
+  <!-- Form إنشاء / تعديل بوست -->
+  <form id="postForm">
+    <h3 id="formTitle">Create New Post</h3>
+    <input type="hidden" id="postId" />
+    <label>Title</label>
+    <input type="text" id="title" required />
+
+    <label>Content</label>
+    <textarea id="content" rows="4" required></textarea>
+
+    <button type="submit">Save</button>
+    <button type="button" id="cancelEdit" style="display:none;">Cancel Edit</button>
+  </form>
+
+  <!-- قائمة البوستات -->
+  <div id="postsContainer"></div>
+
+  <script>
+    const API_URL = 'http://localhost:3000/posts'; // غيّر البورت لو مختلف
+
+    const postForm = document.getElementById('postForm');
+    const postIdInput = document.getElementById('postId');
+    const titleInput = document.getElementById('title');
+    const contentInput = document.getElementById('content');
+    const postsContainer = document.getElementById('postsContainer');
+    const formTitle = document.getElementById('formTitle');
+    const cancelEditBtn = document.getElementById('cancelEdit');
+
+    // تحميل كل البوستات عند فتح الصفحة
+    async function loadPosts() {
+      postsContainer.innerHTML = 'Loading...';
+      const res = await fetch(API_URL);
+      const posts = await res.json();
+
+      if (posts.length === 0) {
+        postsContainer.innerHTML = '<p>No posts yet.</p>';
+        return;
+      }
+
+      postsContainer.innerHTML = '';
+      posts.forEach((post) => {
+        const div = document.createElement('div');
+        div.className = 'post';
+
+        const createdAt = new Date(post.createdAt).toLocaleString();
+
+        div.innerHTML = `
+          <div class="post-header">
+            <h3>${post.title}</h3>
+            <div class="post-actions">
+              <button onclick="editPost('${post._id}')">Edit</button>
+              <button onclick="deletePost('${post._id}')">Delete</button>
+            </div>
+          </div>
+          <p>${post.content}</p>
+          <p class="small">Created at: ${createdAt}</p>
+        `;
+
+        postsContainer.appendChild(div);
+      });
+    }
+
+    // إنشاء أو تحديث بوست
+    postForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const id = postIdInput.value;
+      const data = {
+        title: titleInput.value,
+        content: contentInput.value,
+      };
+
+      if (!id) {
+        // Create
+        await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data),
+        });
+      } else {
+        // Update
+        await fetch(`${API_URL}/${id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data),
+        });
+      }
+
+      resetForm();
+      loadPosts();
+    });
+
+    // تعبئة الفورم للتعديل
+    window.editPost = async (id) => {
+      const res = await fetch(`${API_URL}/${id}`);
+      const post = await res.json();
+
+      postIdInput.value = post._id;
+      titleInput.value = post.title;
+      contentInput.value = post.content;
+
+      formTitle.textContent = 'Edit Post';
+      cancelEditBtn.style.display = 'inline-block';
+    };
+
+    // حذف بوست
+    window.deletePost = async (id) => {
+      if (!confirm('Delete this post?')) return;
+
+      await fetch(`${API_URL}/${id}`, {
+        method: 'DELETE',
+      });
+
+      loadPosts();
+    };
+
+    // إلغاء وضع التعديل
+    cancelEditBtn.addEventListener('click', () => {
+      resetForm();
+    });
+
+    function resetForm() {
+      postIdInput.value = '';
+      titleInput.value = '';
+      contentInput.value = '';
+      formTitle.textContent = 'Create New Post';
+      cancelEditBtn.style.display = 'none';
+    }
+
+    // أول تحميل
+    loadPosts();
+  </script>
+</body>
+</html>
